@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- gseapy is no longer required by pip on Intel Macs, which have no gseapy wheel (it builds with Rust): there, install
+  it with conda (`conda install -c conda-forge -c bioconda gseapy`) for `frzspatial.enrich`.
 - `plot_core` faster (MN2 C4R7: H&E 10.6 -> 4 s, composite 27 -> 15 s): the table cut to the box's cells before the
   query, only the core's FOV images, each image thinned to the canvas's pixels instead of spatialdata-plot's resampling.
 - `align_he_cores`: crops at `level=0` by default, registered on `register_level=1` (within 0.7-3 µm of level 0 on 8 MN2

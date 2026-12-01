@@ -39,12 +39,23 @@ THEME_COLORS = {"Basement membrane / ECM": "#8C510A", "Adhesion / integrins": "#
                 "Angiogenesis / endothelium": "#1B9E77", "Stress / TNF / hypoxia": "#666666"}
 
 
+
+def _gseapy():
+    """gseapy, or an error saying how to install it (pip doesn't install it on Intel Macs: no wheel, it needs Rust)."""
+    try:
+        import gseapy
+    except ImportError as e:
+        raise ImportError("frzspatial.enrich needs gseapy: pip install gseapy (on an Intel Mac: "
+                          "conda install -c conda-forge -c bioconda gseapy)") from e
+    return gseapy
+
+
 def gene_sets(libraries=DEFAULT_LIBRARIES, organism="Human", cache_dir=None):
     """Gene set libraries as ``{library: {term: [genes]}}``, from Enrichr (gseapy), cached as JSON in `cache_dir`.
 
     A library already in `cache_dir` is read from there (no download), so results stay reproducible once cached.
     """
-    import gseapy as gp
+    gp = _gseapy()
 
     out = {}
     cache = Path(cache_dir) if cache_dir else None
@@ -86,7 +97,7 @@ def smide_gsea(res, sets, stat="z", celltypes=None, contrasts=None, min_size=10,
         One row per family x library x gene set: ``nes``, ``es``, ``pval``, ``fdr`` (BH within the family and library,
         gseapy's), ``size`` (set genes among the ranked), ``leading_edge`` (``;``-separated), ``n_ranked``.
     """
-    import gseapy as gp
+    gp = _gseapy()
 
     d = res[res["valid"].astype(bool) & res[stat].notna()]
     rows = []
