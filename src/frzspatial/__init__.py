@@ -10,7 +10,7 @@ frzspatial.reference  reference_profiles: InSituType reference profiles from an 
 frzspatial.rtools     insitutype, fastreseg_inputs, load_fastreseg, apply_reseg, pearson_pca, cluster_markers,
                       marker_heatmap, structure_zones: R tools run from Python
 frzspatial.despotx    despotx_input, apply_despotx: DeSpotX decontamination input and result
-frzspatial.he         align_he_cores: post-CosMx H&E, one aligned crop per core
+frzspatial.he         align_he_cores: post-CosMx H&E, one aligned crop per core; read_he, plot_he
 frzspatial.de         smide: spatial differential expression (count mixed models + neighbour covariate)
 frzspatial.enrich     gene_sets, smide_gsea: preranked GSEA of DE results per family
 frzspatial.pl         plot_core, plot_umap, plot_composition, plot_smide_volcano

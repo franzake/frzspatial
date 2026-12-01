@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `plot_core` faster (MN2 C4R7: H&E 10.6 -> 4 s, composite 27 -> 15 s): the table cut to the box's cells before the
+  query, only the core's FOV images, each image thinned to the canvas's pixels instead of spatialdata-plot's resampling.
+- `align_he_cores`: crops at `level=0` by default, registered on `register_level=1` (within 0.7-3 µm of level 0 on 8 MN2
+  cores, ~16x faster, <1 GB per thread instead of ~18 GB); `n_jobs` threads, each with its own handle on the SVS; the
+  crops stored contrasted (`enhance=True`, `h_density`, `e_density`: stains separated with `rgb2hed`, one gain per stain
+  for the slide), the fit on the raw H&E.
+- `frzspatial.he.read_he` and `plot_he`: an H&E whole-slide image, whole or a region (µm), at a chosen resolution
+  (`um_per_px` or pyramid `level`, capped at `max_px`).
 - `frzspatial.smide` (`frzspatial.de`): smiDE spatial differential expression on any SpatialData table, any cell-type
   column and any design. Per target cell type and gene, an NB2 count mixed model of the raw counts with the cell's
   total count as offset, the formula's fixed effects and a random intercept, and the RankNorm-transformed expression

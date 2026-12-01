@@ -16,6 +16,30 @@ __all__ = ["plot_core", "plot_composition", "plot_umap", "plot_smide_volcano", "
            "plot_gsea_dotplot", "plot_gsea_bars", "smide_heatmap_clusters"]
 
 
+def _thin_images(sdata, cs, box, ax):
+    """Each image subsampled (every k-th pixel, its transformation scaled by k) to about the axes' pixels, in place.
+
+    spatialdata-plot otherwise resamples an image larger than the canvas with scipy (~1 s per CosMx FOV, 2026-11-30);
+    the canvas can't show the pixels a stride drops.
+    """
+    import matplotlib.pyplot as plt
+    from spatialdata.models import Image2DModel
+    from spatialdata.transformations import Scale, Sequence, get_transformation
+
+    ax_px = ax.get_window_extent().width if ax is not None else \
+        plt.rcParams["figure.figsize"][0] * plt.rcParams["figure.dpi"] * 0.8
+    width = box["max_coordinate"][0] - box["min_coordinate"][0]   # the box, in the coordinate system's units
+    for name, im in list(sdata.images.items()):
+        ts = get_transformation(im, get_all=True)
+        M = ts[cs].to_affine_matrix(("x", "y"), ("x", "y"))
+        k = int(width / np.sqrt(abs(np.linalg.det(M[:2, :2]))) / ax_px)   # image px per canvas px
+        if k < 2:
+            continue
+        sdata.images[name] = Image2DModel.parse(
+            im.data[:, ::k, ::k], dims=("c", "y", "x"), c_coords=im.coords["c"].values,
+            transformations={c: Sequence([Scale([k, k], axes=("x", "y")), t]) for c, t in ts.items()})
+
+
 def plot_core(sdata, core, genes=None, color=None, palette=None, title=None, core_key="core_str", slide=None,
               fill_alpha=0.5, image=True, outline_alpha=0.6, ax=None, cmap="viridis", layer=None, outline_width=None,
               legend_outside=False, legend_fontsize=None):
@@ -87,12 +111,28 @@ def plot_core(sdata, core, genes=None, color=None, palette=None, title=None, cor
         comps = [n for n in (f"{image}{slide}_{core}", f"{image}{core}") if n in sdata.images][:1]
         if not comps:
             raise KeyError(f"no image {image}{slide + '_' if slide else ''}{core}")
-    else:
-        comps = [name for name in sdata.images if name.endswith(f"_image{suffix}")] if image else []
-    elements = comps + [shapes, "table"] + ([f"transcripts{suffix}"] if genes else [])
+    box = core_box(sdata, core, core_key, slide=slide)
+    obs = sdata.tables["table"].obs
+    on_slide = obs["slide"].astype(str).eq(slide) if slide and "slide" in obs else pd.Series(True, index=obs.index)
+    if not isinstance(image, str):
+        # Only the FOVs of the core's cells: the bounding box would read every FOV image of the slide (~13 s, 2026-11-30)
+        fovs = (set(obs.loc[on_slide & obs[core_key].astype(str).eq(core), "fov"].astype(int).astype(str))
+                if image and "fov" in obs else None)
+        comps = [name for name in sdata.images if name.endswith(f"_image{suffix}")
+                 and (fovs is None or name.removeprefix("fov").removesuffix(f"_image{suffix}") in fovs)] if image else []
+    # The table cut to the cells in the box first: the bounding-box query otherwise joins the whole table (~6 s)
+    (x0, y0), (x1, y1) = box["min_coordinate"], box["max_coordinate"]
+    xy = obs[["CenterX_global_px", "CenterY_global_px"]]
+    rows = (on_slide & xy.iloc[:, 0].between(x0, x1) & xy.iloc[:, 1].between(y0, y1)).to_numpy()
     with warnings.catch_warnings():  # a merged table also annotates the other slides' polygons, left out here
         warnings.filterwarnings("ignore", message="The table is annotating", category=UserWarning)
-        sub = sdata.subset(elements).query.bounding_box(**core_box(sdata, core, core_key, slide=slide))
+        from spatialdata import SpatialData   # built directly: subset() would filter the whole table (~80 s)
+
+        small = SpatialData(images={k: sdata.images[k] for k in comps}, shapes={shapes: sdata.shapes[shapes]},
+                            points={f"transcripts{suffix}": sdata.points[f"transcripts{suffix}"]} if genes else {},
+                            tables={"table": sdata.tables["table"][rows].copy()})
+        sub = small.query.bounding_box(**box)
+    _thin_images(sub, cs, box, ax)
 
     base = sub.pl.render_images() if image else sub
     width = outline_width if outline_width is not None else (0.3 if image else 0.6)
